@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plataforma Fuvest 2028 — Bruno & André</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- LOGIN -->
+  <section id="tela-login" class="login-wrapper">
+    <div class="login-card">
+      <h1>Fuvest 2028</h1>
+      <p class="sub">Plataforma de estudos — Bruno & André</p>
+      <form id="form-login">
+        <label for="login-usuario">Usuário</label>
+        <select id="login-usuario" required>
+          <option value="Bruno">Bruno</option>
+          <option value="André">André</option>
+        </select>
+
+        <label for="login-senha">Senha</label>
+        <input id="login-senha" type="password" placeholder="Digite a senha" required />
+
+        <button type="submit" class="btn-primary full">Entrar</button>
+        <p id="login-erro" class="erro"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="brand">Fuvest 2028</div>
+      <nav class="nav">
+        <button data-tab="visao-geral" class="nav-btn active">Visão Geral</button>
+        <button data-tab="aulas" class="nav-btn">Aulas</button>
+        <button data-tab="listas" class="nav-btn">Listas</button>
+      </nav>
+      <div class="user-box">
+        <span id="usuario-atual"></span>
+        <button id="btn-sair" class="btn-ghost">Sair</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- VISÃO GERAL -->
+      <section id="tab-visao-geral" class="tab active">
+        <div class="hero-grid">
+          <div class="hero-card">
+            <span class="label">Dia da Fuvest</span>
+            <strong id="data-fuvest">07/11/2027</strong>
+          </div>
+          <div class="hero-card">
+            <span class="label">Dias restantes</span>
+            <strong id="dias-restantes">—</strong>
+          </div>
+          <div class="hero-card">
+            <span class="label">Semana de estudos</span>
+            <strong id="contador-semanas">2/45</strong>
+          </div>
+        </div>
+
+        <h2 class="section-title">Disciplinas e Desempenho</h2>
+        <div id="cards-disciplinas-overview" class="cards-grid"></div>
+
+        <h2 class="section-title">Semana Atual no Cronograma</h2>
+        <div id="box-semana-atual" class="panel"></div>
+      </section>
+
+      <!-- AULAS -->
+      <section id="tab-aulas" class="tab">
+        <div id="aulas-disciplinas" class="cards-grid"></div>
+        <div id="aulas-lista" class="hidden"></div>
+        <div id="aula-trilha" class="hidden"></div>
+      </section>
+
+      <!-- LISTAS -->
+      <section id="tab-listas" class="tab">
+        <div id="listas-disciplinas" class="cards-grid"></div>
+        <div id="listas-tabela" class="hidden"></div>
+        <div id="lista-execucao" class="hidden"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL CONFIRMAÇÃO FINALIZAR -->
+  <div id="modal-finalizar" class="modal hidden">
+    <div class="modal-card">
+      <h3>Finalizar Lista?</h3>
+      <p>Tem certeza que deseja encerrar? As questões não respondidas serão consideradas <strong>erradas</strong>.</p>
+      <div class="modal-actions">
+        <button id="btn-cancelar-finalizar" class="btn-ghost">Voltar</button>
+        <button id="btn-confirmar-finalizar" class="btn-danger">Sim, finalizar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
