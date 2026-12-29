@@ -61,11 +61,13 @@ const BASE_CRONOGRAMA = [
   { semana: 45, data: '2027-10-24', disciplina: 'Biologia', fase: 'Fase 2: Fís./Quím./Bio.', topicoA: 'RB6 · Revisão integrada de Biologia I', topicoB: 'RB7 · Revisão integrada de Biologia II' },
 ];
 
-export const CRONOGRAMA = BASE_CRONOGRAMA.map((item) => ({
-  ...item,
-  concluida: Boolean(item.concluida),
-  dataFim: addDiasISO(item.data, 6),
-}));
+const INICIO_CRONOGRAMA = '2026-12-21'; // segunda-feira da semana 1
+
+export const CRONOGRAMA = BASE_CRONOGRAMA.map((item) => {
+  const data = addDiasISO(INICIO_CRONOGRAMA, 7 * (item.semana - 1));   // segunda
+  const dataFim = addDiasISO(data, 6);                                 // domingo
+  return { ...item, data, dataFim, dataEstudo: dataFim, concluida: Boolean(item.concluida) };
+});
 
 export function obterSemanaAtual(dataRef = new Date()) {
   const hoje = dataLocalISO(dataRef);
