@@ -135,7 +135,8 @@ function renderVisaoGeral() {
   const grid = document.getElementById('cards-disciplinas-overview');
   grid.innerHTML = DISCIPLINAS.map((disc) => {
     const listasDisc = listasCache.filter((l) => l.disciplina === disc);
-    const tentativasDisc = listasDisc.map((l) => tentativaDaLista(l.id)).filter((t) => t && (t.acertos > 0 || t.percentual > 0));
+    const tentativasDisc = listasDisc.map((l) => tentativaDaLista(l.id)).filter(Boolean);
+    const finalizadas = tentativasDisc.filter((t) => t.finalizada).length;
     const totalAcertos = tentativasDisc.reduce((s, t) => s + (t.acertos || 0), 0);
     const totalQuestoes = tentativasDisc.reduce((s, t) => s + (t.total_questoes || 0), 0);
     const pct = totalQuestoes ? ((totalAcertos / totalQuestoes) * 100).toFixed(1) : '0.0';
@@ -146,7 +147,7 @@ function renderVisaoGeral() {
         <h3>${disc}</h3>
         <div class="meta">
           Semanas no plano: <strong>${semInfo.texto}</strong><br/>
-          Listas iniciadas: <strong>${tentativasDisc.length}/${listasDisc.length}</strong><br/>
+          Listas finalizadas: <strong>${finalizadas}/${listasDisc.length}</strong><br/>
           Acertos: <strong>${pct}%</strong>
         </div>
       </div>
@@ -328,7 +329,7 @@ async function renderPaginaAula() {
   };
 }
 
-// ===== LISTAS (PERSISTÊNCIA CONTÍNUA) =====
+// ===== LISTAS (PERSISTÊNCIA CONTÍNUA + FINALIZAÇÃO) =====
 function abrirListasDisciplina(disc) {
   document.getElementById('listas-disciplinas').classList.add('hidden');
   document.getElementById('lista-execucao').classList.add('hidden');
@@ -336,26 +337,63 @@ function abrirListasDisciplina(disc) {
   box.classList.remove('hidden');
 
   const listas = listasCache.filter((l) => l.disciplina === disc);
+  let somaAcertos = 0;
+  let somaTotal = 0;
+  let totalFinalizadas = 0;
+
+  const linhas = listas.map((l) => {
+    const t = tentativaDaLista(l.id);
+    const iniciada = t && t.total_questoes > 0;
+    const finalizada = Boolean(t?.finalizada);
+
+    if (finalizada) totalFinalizadas++;
+    if (iniciada) {
+      somaAcertos += t.acertos || 0;
+      somaTotal += t.total_questoes || 0;
+    }
+
+    const statusBadge = finalizada
+      ? `<span class="badge badge-ok">Finalizada</span>`
+      : `<span class="badge badge-pendente">Pendente</span>`;
+
+    return `
+      <tr>
+        <td><button class="link" data-lista-id="${l.id}">Lista de exercícios ${l.numero} - ${fmtData(l.data_lista)}</button></td>
+        <td>${statusBadge}</td>
+        <td>${iniciada ? `${t.acertos || 0}/${t.total_questoes}` : '—'}</td>
+        <td>${iniciada ? `${Number(t.percentual || 0).toFixed(1)}%` : '—'}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const pctTotal = somaTotal > 0 ? `${((somaAcertos / somaTotal) * 100).toFixed(1)}%` : '—';
+  const acertosTotal = somaTotal > 0 ? `${somaAcertos}/${somaTotal}` : '—';
+
   box.innerHTML = `
     <div class="panel">
       <button class="btn-ghost" id="voltar-listas-disc">← Disciplinas</button>
       <h2 class="section-title">Listas — ${disc}</h2>
       ${listas.length ? `
         <table class="table">
-          <thead><tr><th>Lista</th><th>Acertos</th><th>%</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Lista</th>
+              <th>Status</th>
+              <th>Acertos</th>
+              <th>%</th>
+            </tr>
+          </thead>
           <tbody>
-            ${listas.map((l) => {
-              const t = tentativaDaLista(l.id);
-              const iniciada = t && t.total_questoes > 0;
-              return `
-                <tr>
-                  <td><button class="link" data-lista-id="${l.id}">Lista de exercícios ${l.numero} - ${fmtData(l.data_lista)}</button></td>
-                  <td>${iniciada ? `${t.acertos || 0}/${t.total_questoes}` : 'Não iniciada'}</td>
-                  <td>${iniciada ? `${Number(t.percentual || 0).toFixed(1)}%` : 'Não iniciada'}</td>
-                </tr>
-              `;
-            }).join('')}
+            ${linhas}
           </tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td><strong>Total</strong></td>
+              <td><strong>${totalFinalizadas}/${listas.length} finalizadas</strong></td>
+              <td><strong>${acertosTotal}</strong></td>
+              <td><strong>${pctTotal}</strong></td>
+            </tr>
+          </tfoot>
         </table>
       ` : '<p class="meta">Nenhuma lista cadastrada ainda.</p>'}
     </div>
@@ -371,19 +409,19 @@ function abrirListasDisciplina(disc) {
   });
 }
 
-async function atualizarResumoTentativa() {
+async function atualizarResumoTentativa(extras = {}) {
   const total = execState.questoes.length;
   const acertos = execState.questoes.filter((q) => execState.respostas[q.id]?.travada && execState.respostas[q.id]?.correta).length;
   const pct = total ? Number(((acertos / total) * 100).toFixed(2)) : 0;
 
+  const payload = { acertos, total_questoes: total, percentual: pct, ...extras };
+
   await supabase
     .from('tentativas_lista')
-    .update({ acertos, total_questoes: total, percentual: pct })
+    .update(payload)
     .eq('id', execState.tentativa.id);
 
-  execState.tentativa.acertos = acertos;
-  execState.tentativa.total_questoes = total;
-  execState.tentativa.percentual = pct;
+  Object.assign(execState.tentativa, payload);
 
   const idx = tentativasCache.findIndex((t) => t.id === execState.tentativa.id);
   if (idx >= 0) {
@@ -403,7 +441,14 @@ async function iniciarOuAbrirLista(lista) {
   if (!tentativa) {
     const { data: nova } = await supabase
       .from('tentativas_lista')
-      .insert([{ lista_id: lista.id, usuario: usuarioAtual, total_questoes: (questoes || []).length, acertos: 0, percentual: 0 }])
+      .insert([{
+        lista_id: lista.id,
+        usuario: usuarioAtual,
+        total_questoes: (questoes || []).length,
+        acertos: 0,
+        percentual: 0,
+        finalizada: false,
+      }])
       .select()
       .single();
     tentativa = nova;
@@ -452,14 +497,19 @@ function renderQuestaoAtual() {
   const travada = !!r.travada;
   const altEntries = Object.entries(q.alternativas || {});
   const respondidas = execState.questoes.filter((item) => execState.respostas[item.id]?.travada).length;
+  const isUltima = execState.indice === execState.questoes.length - 1;
+  const statusLista = execState.tentativa?.finalizada
+    ? '<span class="badge badge-ok" style="margin-left:.5rem;">Finalizada</span>'
+    : '';
 
   box.innerHTML = `
     <div class="exec-layout">
       <div class="panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;flex-wrap:wrap;gap:.5rem;">
           <div>
             <button id="btn-voltar-listas-tab" class="btn-ghost" style="margin-right:.5rem;">← Listas</button>
             <strong>Lista ${execState.lista.numero} — Questão ${execState.indice + 1}/${execState.questoes.length}</strong>
+            ${statusLista}
           </div>
           <span class="meta">Respondidas: <strong>${respondidas}/${execState.questoes.length}</strong></span>
         </div>
@@ -482,7 +532,10 @@ function renderQuestaoAtual() {
             <button id="btn-refazer-q" class="btn-ghost">Responder novamente</button>
           `}
           <button id="btn-voltar-q" class="btn-ghost" ${execState.indice === 0 ? 'disabled' : ''}>← Anterior</button>
-          <button id="btn-avancar-q" class="btn-ghost" ${execState.indice === execState.questoes.length - 1 ? 'disabled' : ''}>Próxima →</button>
+          ${isUltima
+            ? `<button id="btn-finalizar-lista" class="btn-primary btn-success">Finalizar Lista</button>`
+            : `<button id="btn-avancar-q" class="btn-ghost">Próxima →</button>`
+          }
         </div>
 
         ${travada ? `
@@ -575,8 +628,36 @@ function renderQuestaoAtual() {
     };
   }
 
-  document.getElementById('btn-voltar-q').onclick = () => { execState.indice--; execState.mostrarResolucao = false; renderQuestaoAtual(); };
-  document.getElementById('btn-avancar-q').onclick = () => { execState.indice++; execState.mostrarResolucao = false; renderQuestaoAtual(); };
+  document.getElementById('btn-voltar-q').onclick = () => {
+    execState.indice--;
+    execState.mostrarResolucao = false;
+    renderQuestaoAtual();
+  };
+
+  const btnAvancar = document.getElementById('btn-avancar-q');
+  if (btnAvancar) {
+    btnAvancar.onclick = () => {
+      execState.indice++;
+      execState.mostrarResolucao = false;
+      renderQuestaoAtual();
+    };
+  }
+
+  const btnFinalizar = document.getElementById('btn-finalizar-lista');
+  if (btnFinalizar) {
+    btnFinalizar.onclick = async () => {
+      const emBranco = execState.questoes.length - respondidas;
+      if (emBranco > 0) {
+        const msg = `Você ainda tem ${emBranco} ${emBranco === 1 ? 'questão em branco' : 'questões em branco'}. Ao finalizar a lista, ${emBranco === 1 ? 'ela será considerada errada' : 'elas serão consideradas erradas'}. Deseja finalizar mesmo assim?`;
+        if (!confirm(msg)) return;
+      }
+      await atualizarResumoTentativa({
+        finalizada: true,
+        finalizada_em: new Date().toISOString(),
+      });
+      abrirListasDisciplina(execState.lista.disciplina);
+    };
+  }
 
   document.getElementById('btn-refazer-lista').onclick = async () => {
     if (!confirm('Tem certeza que deseja zerar todas as respostas desta lista?')) return;
@@ -584,12 +665,16 @@ function renderQuestaoAtual() {
     execState.respostas = {};
     execState.indice = 0;
     execState.mostrarResolucao = false;
-    await atualizarResumoTentativa();
+    await atualizarResumoTentativa({ finalizada: false, finalizada_em: null });
     renderQuestaoAtual();
   };
 
   box.querySelectorAll('[data-ir-q]').forEach((b) => {
-    b.onclick = () => { execState.indice = Number(b.dataset.irQ); execState.mostrarResolucao = false; renderQuestaoAtual(); };
+    b.onclick = () => {
+      execState.indice = Number(b.dataset.irQ);
+      execState.mostrarResolucao = false;
+      renderQuestaoAtual();
+    };
   });
 }
 
