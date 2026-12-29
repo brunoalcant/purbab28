@@ -1,5 +1,20 @@
-export const CRONOGRAMA = [
-  { semana: 1, data: '2026-12-27', disciplina: 'Matemática', fase: 'Feito (27/12)', topicoA: 'M01 · Aritmética essencial', topicoB: 'M02 · Porcentagem, juros e matemática financeira' },
+export const DATA_FUVEST = '2027-11-07';
+
+export function dataLocalISO(date = new Date()) {
+  const ano = date.getFullYear();
+  const mes = String(date.getMonth() + 1).padStart(2, '0');
+  const dia = String(date.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
+}
+
+function addDiasISO(isoDate, dias) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + dias);
+  return dataLocalISO(dt);
+}
+
+const BASE_CRONOGRAMA = [
+  { semana: 1, data: '2026-12-27', disciplina: 'Matemática', fase: 'Fase 1: Matemática', concluida: true, topicoA: 'M01 · Aritmética essencial', topicoB: 'M02 · Porcentagem, juros e matemática financeira' },
   { semana: 2, data: '2027-01-03', disciplina: 'Matemática', fase: 'Fase 1: Matemática', topicoA: 'M03 · Álgebra básica', topicoB: 'M04 · Funções: conceito, afim e quadrática' },
   { semana: 3, data: '2027-01-10', disciplina: 'Matemática', fase: 'Fase 1: Matemática', topicoA: 'M05 · Geometria plana I: triângulos e áreas', topicoB: 'M06 · Trigonometria no triângulo retângulo' },
   { semana: 4, data: '2027-01-17', disciplina: 'Matemática', fase: 'Fase 1: Matemática', topicoA: 'M07 · Progressões: PA e PG', topicoB: 'M08 · Funções exponencial e logarítmica' },
@@ -45,3 +60,38 @@ export const CRONOGRAMA = [
   { semana: 44, data: '2027-10-24', disciplina: 'Química', fase: 'Fase 2: Fís./Quím./Bio.', topicoA: 'RQ4 · Revisão integrada de Química I', topicoB: 'RQ5 · Revisão integrada de Química II' },
   { semana: 45, data: '2027-10-31', disciplina: 'Biologia', fase: 'Fase 2: Fís./Quím./Bio.', topicoA: 'RB6 · Revisão integrada de Biologia I', topicoB: 'RB7 · Revisão integrada de Biologia II' },
 ];
+
+export const CRONOGRAMA = BASE_CRONOGRAMA.map((item) => ({
+  ...item,
+  concluida: Boolean(item.concluida),
+  dataFim: addDiasISO(item.data, 6),
+}));
+
+export function obterSemanaAtual(dataRef = new Date()) {
+  const hoje = dataLocalISO(dataRef);
+  return (
+    CRONOGRAMA.find((s) => s.data <= hoje && hoje <= s.dataFim) ||
+    CRONOGRAMA.find((s) => s.data > hoje) ||
+    CRONOGRAMA[CRONOGRAMA.length - 1]
+  );
+}
+
+export function contarSemanasDisciplina(disciplina, dataRef = new Date()) {
+  const hoje = dataLocalISO(dataRef);
+  const itens = CRONOGRAMA.filter((s) => s.disciplina === disciplina);
+  const passadas = itens.filter((s) => s.data <= hoje).length;
+  return {
+    passadas,
+    total: itens.length,
+    texto: `${passadas}/${itens.length}`,
+  };
+}
+
+export function filtrarCronograma({ disciplina = '', dataInicio = '', dataFim = '' } = {}) {
+  return CRONOGRAMA.filter((s) => {
+    if (disciplina && s.disciplina !== disciplina) return false;
+    if (dataInicio && s.dataFim < dataInicio) return false;
+    if (dataFim && s.data > dataFim) return false;
+    return true;
+  });
+}
