@@ -51,6 +51,19 @@ function formatarMarkdownSimples(texto = '') {
     .replace(/\n/g, '<br/>');
 }
 
+// Renderiza fórmulas LaTeX (KaTeX). Delimitadores: \( ... \) em linha e \[ ... \] em destaque.
+// Não usamos $...$ porque o texto tem muito "R$" (valores em reais).
+function renderMath(el) {
+  if (!el || !window.renderMathInElement) return;
+  window.renderMathInElement(el, {
+    delimiters: [
+      { left: '\\[', right: '\\]', display: true },
+      { left: '\\(', right: '\\)', display: false },
+    ],
+    throwOnError: false,
+  });
+}
+
 // ===== LOGIN =====
 document.getElementById('form-login').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -310,6 +323,8 @@ async function renderPaginaAula() {
     </div>
   `;
 
+  renderMath(box);
+
   document.getElementById('voltar-lista-aulas').onclick = () => abrirAulasDisciplina(aula.disciplina);
   document.getElementById('btn-pag-ant').onclick = () => {
     if (aulaState.pagina > 0) { aulaState.pagina--; renderPaginaAula(); }
@@ -565,6 +580,8 @@ function renderQuestaoAtual() {
       </aside>
     </div>
   `;
+
+  renderMath(box);
 
   document.getElementById('btn-voltar-listas-tab').onclick = () => abrirListasDisciplina(execState.lista.disciplina);
 
