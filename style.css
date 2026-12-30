@@ -199,3 +199,5 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .btn-success:hover:not(:disabled) {
   background: #15803d;
 }
+.katex { font-size: 1.05em; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: .25rem 0; }
